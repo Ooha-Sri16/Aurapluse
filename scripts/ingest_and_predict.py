@@ -37,19 +37,23 @@ def run_pipeline():
     now_utc = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
 
     for city, (lat, lon) in CITIES.items():
-        aq_url = (
-            f"https://air-quality-api.open-meteo.com/v1/air-quality"
-            f"?latitude={lat}&longitude={lon}"
-            f"&hourly=pm10,pm2_5,nitrogen_dioxide,us_aqi&past_days=1&forecast_days=1"
-        )
-        wx_url = (
-            f"https://api.open-meteo.com/v1/forecast"
-            f"?latitude={lat}&longitude={lon}"
-            f"&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m&past_days=1&forecast_days=1"
-        )
+        aq_params = {
+            "latitude": lat,
+            "longitude": lon,
+            "hourly": "pm10,pm2_5,nitrogen_dioxide,us_aqi",
+            "past_days": 1,
+            "forecast_days": 1,
+        }
+        wx_params = {
+            "latitude": lat,
+            "longitude": lon,
+            "hourly": "temperature_2m,relative_humidity_2m,wind_speed_10m",
+            "past_days": 1,
+            "forecast_days": 1,
+        }
 
-        aq = requests.get(aq_url, timeout=30).json()["hourly"]
-        wx = requests.get(wx_url, timeout=30).json()["hourly"]
+        aq = requests.get("https://air-quality-api.open-meteo.com/v1/air-quality", params=aq_params, timeout=30).json()["hourly"]
+        wx = requests.get("https://api.open-meteo.com/v1/forecast", params=wx_params, timeout=30).json()["hourly"]
 
         df = pd.DataFrame({
             "time": pd.to_datetime(aq["time"], utc=True),
@@ -62,7 +66,6 @@ def run_pipeline():
             "wind_speed": wx["wind_speed_10m"],
         }).dropna()
 
-        # Filter up to the current UTC hour so we use observed/current data rather than future forecast rows
         df = df[df["time"] <= now_utc].sort_values("time")
         latest = df.iloc[-1]
 
